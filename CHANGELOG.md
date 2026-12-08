@@ -1,8 +1,24 @@
 # Changelog
 
+[Français](CHANGELOG.fr.md)
+
 All notable changes to `phil/commerce-pos-bundle` will be documented in this file.
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
+
+## 0.1.5-alpha - 2026-12-08
+
+### Security
+
+- `TerminalNotificationController`, outside any login, reads a notification with `RequestBody::read()` of
+  phil/safe-http: a `Content-Length` that declares more than `MAX_BODY` is answered `413` before a byte is read, where
+  the body was read to one byte past the limit first; a body without a length, or longer than its length says, is still
+  read to one byte past it and no further. Requires `phil/safe-http` 0.3.0-alpha.
+- `OfflineSaleController` reads a sale with `RequestBody::read()` too, to `MAX_BODY`, 1 MiB, the default ceiling of
+  phil/safe-http: a longer body is answered `413` — before a byte is read when its `Content-Length` says so, else once
+  one byte past the ceiling is read —, where the whole body was read into memory first.
+- Requires `phil/commerce-bundle` 0.5.5-alpha, whose payment webhook refuses a body declared too long before reading it,
+  and whose messages no longer copy a client address; earlier versions are no longer accepted.
 
 ## 0.1.4-alpha - 2026-12-01
 
