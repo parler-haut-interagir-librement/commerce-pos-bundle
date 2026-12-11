@@ -6,6 +6,38 @@ All notable changes to `phil/commerce-pos-bundle` will be documented in this fil
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.2.0-alpha - 2026-12-11
+
+`RegisterSaleRepository` has a new method, and four tables new columns.
+
+### Security
+
+- Requires Symfony UX 3.9 (`symfony/stimulus-bundle`), for its hardening of the requests the components answer; earlier
+  versions are no longer accepted.
+
+### Added
+
+- The drawer counted note by note: `CashSessions::close()` takes a `DrawerCount` — how many of each denomination —
+  as well as one amount, and the session keeps it (`CashSession::countDetail()`, column `count_detail`).
+- The drawer counted blind, `closing.blind`, off by default: `CashSessions::report()` of an open session throws
+  `PosRefused`, unless `reveal: true`.
+- A cash difference approved beyond a threshold, `closing.approval_threshold`, none by default: a close over or short
+  by more waits (`CashSession::awaitsApproval()`, `CashSessions::awaitingApproval()`) until someone other than the
+  person who closed it approves it (`CashSessions::approve()`; columns `approval_required`, `approved_by`,
+  `approved_at`).
+- A terminal status the adapter does not know: an adapter throws `UnknownTerminalStatus` from `read()`, and
+  `TerminalPayments::notify()` sets the payment aside for review, answered as refused, instead of guessing; a known
+  status that moves it, or `TerminalPayments::resolveReview()`, takes it off the list. `TerminalPayments::toReview()`,
+  `SessionReport::$toReview`, `RegisterSaleRepository::terminalPaymentsToReview()`; columns `needs_review`,
+  `unknown_status` and `unknown_status_at` of `phil_commerce_pos_terminal_payment`. The fake terminal reads an event
+  no `PaymentEvent` names as such a status, and `FakePaymentTerminal::notification()` takes one as a string.
+- "You save": `RegisterCheckout::ring()` asks the new port `ReferencePrices` for the price struck through beside each
+  line and keeps what the lines save with the sale (`RegisterSale::savings()`, column `savings`), the order unchanged.
+
+### Changed
+
+- Accepts `phil/safe-http` 0.4, the minor version its main branch opens, as well as 0.3.
+
 ## 0.1.5-alpha - 2026-12-08
 
 ### Security
