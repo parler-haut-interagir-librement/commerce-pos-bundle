@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=f920c123452e756944b194b6473aea76f07a9b2827d23934903ecb273ad7415f -->
+<!-- phil-dev source-sha256=6e8633a538cbc911875203d9e35b6853ae8aefc94020dfac65833926a02fba7a -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,42 @@
 Tous les changements notables de `phil/commerce-pos-bundle` sont consignés dans ce fichier.
 
 Les mises à jour suivent les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.3.0-alpha - 2026-12-15
+
+`RegisterSaleRepository` a quatre nouvelles méthodes, et la table
+`phil_commerce_pos_line_note` est nouvelle.
+
+### Ajouté
+
+- Une note libre sur une ligne du panier — « emballer en cadeau », « pour Marie » —, imprimée sous la ligne sur le
+  reçu : `LineNotes::write()` et `LineNotes::of()`, l'entité `LineNote` (table `phil_commerce_pos_line_note`, 64
+  caractères sur une ligne au plus), `RegisterSaleRepository::findLineNote()`, `addLineNote()`, `removeLineNote()` et
+  `lineNotesOf()`.
+- Le paiement par code QR : `QrPayments::present()` commence un paiement par un moyen en ligne du noyau,
+  `qr_payment_methods`, aucun par défaut, et donne sa page à montrer en code QR (`QrPayment`) ; `QrPayments::settle()`
+  le compte dans la session une fois capturé, une seule fois. Une passerelle qui ne donne pas de page voit son paiement
+  abandonné.
+- Les étiquettes de remise lues au lecteur : `discount_labels`, par code-barres, un montant ou une part en moins et un
+  motif ; `DiscountLabels::apply()` accorde la remise manuelle du noyau, sur l'article où l'étiquette est collée ou sur
+  tout le panier, et laisse tout autre code à la caisse. La même étiquette lue deux fois sur une ligne est refusée.
+- Le reçu thermique, 32 ou 48 colonnes (`ReceiptWidth`) : `ThermalReceipt::lines()` et `text()` impriment chaque
+  article avec ses options, ses remises et sa note, les taxes ajoutées ou comprises, le total, les paiements,
+  l'arrondi des espèces, la monnaie et « Vous économisez », chaque montant entier sur la première ligne de son article.
+  Ses mots et son séparateur décimal sont ceux de `receipt`.
+
+### Modifié
+
+- Accepte `phil/ddd-bundle` 0.4, la version mineure qu'ouvre sa branche principale, ainsi que 0.3.
+- Accepte `phil/money` 0.2, la version mineure qu'ouvre sa branche principale, ainsi que 0.1.
+
+### Sécurité
+
+- Exige `phil/safe-http` 0.5.0-alpha, publiée en même temps que cette version avec ses correctifs de sécurité
+  (identifiants gardés sur la première origine d'une redirection, résolution du nom bornée par le délai) ; les versions
+  antérieures ne sont plus acceptées. Un hôte sans adresse échoue maintenant comme injoignable plutôt que refusé.
+- Exige `phil/commerce-bundle` 0.5.7-alpha, publiée en même temps que cette version, qui exige la version de sécurité de
+  `phil/safe-http` ; les versions antérieures ne sont plus acceptées.
 
 ## 0.2.0-alpha - 2026-12-11
 
