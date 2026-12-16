@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=6e8633a538cbc911875203d9e35b6853ae8aefc94020dfac65833926a02fba7a -->
+<!-- phil-dev source-sha256=a9cacdb814497b28d6b92db83000b971473b930a849326f339ab2f7e0d59d4c1 -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,23 @@
 Tous les changements notables de `phil/commerce-pos-bundle` sont consignés dans ce fichier.
 
 Les mises à jour suivent les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.3.1-alpha - 2026-12-16
+
+### Sécurité
+
+- Le reçu thermique imprime chaque caractère de contrôle d'un texte comme une espace : un ESC ou un GS dans un nom de
+  produit, un libellé ou une ligne d'en-tête atteignait l'imprimante comme une commande ESC/POS, ouvrant le
+  tiroir-caisse ou coupant le rouleau. Un octet qui n'est pas de l'UTF-8 s'imprime comme un point d'interrogation.
+- Exige `symfony/http-foundation` en 8.2.2 : les versions de sécurité de Symfony du 2026-12-16 corrigent les avis sur
+  les versions antérieures, qui ne sont plus acceptées. Les avis corrigés : `symfony/http-foundation` `CVE-2026-149603`
+  (élevé), `CVE-2026-149628` (élevé), `CVE-2026-151726` (élevé), `CVE-2026-149601`, `CVE-2026-149602`,
+  `CVE-2026-149622`, `CVE-2026-151222` et `CVE-2026-150267`.
+- Exige `phil/commerce-bundle` 0.5.8-alpha, sa dernière version de sécurité ; les versions antérieures ne sont plus
+  acceptées.
+- Exige `phil/ddd-bundle` 0.4.1-alpha, sa dernière version de sécurité ; les versions antérieures ne sont plus
+  acceptées.
+- Exige `phil/safe-http` 0.5.1-alpha, sa dernière version de sécurité ; les versions antérieures ne sont plus acceptées.
 
 ## 0.3.0-alpha - 2026-12-15
 
