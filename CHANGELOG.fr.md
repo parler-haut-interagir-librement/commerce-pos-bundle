@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=a9cacdb814497b28d6b92db83000b971473b930a849326f339ab2f7e0d59d4c1 -->
+<!-- phil-dev source-sha256=d614735a1f568746552f5152b52ff620c8b0aed301be87d6d8faf0d835b0ed25 -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,22 @@
 Tous les changements notables de `phil/commerce-pos-bundle` sont consignés dans ce fichier.
 
 Les mises à jour suivent les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.4.0-alpha - 2026-12-18
+
+### Modifié
+
+- Exige `phil/ddd` 0.1 et `phil/ddd-bundle` 0.5 : les erreurs, identifiants et événements du domaine du bundle
+  viennent de `Phil\Ddd\…` (`DomainError`, `InvalidValue`…) au lieu de `Phil\DddBundle\Domain\…`, sans alias. Une
+  application qui les attrape sous leurs anciens noms change ses `use`.
+- Exige `phil/commerce-bundle` 0.6, la version mineure qui sort avec lui, et aucune plus ancienne.
+
+### Sécurité
+
+- Une vente hors ligne déjà importée n'est rendue qu'à sa propre session. Envoyée de nouveau avec une autre session,
+  son identifiant est refusé par le `409` d'un numéro déjà pris, dans les mêmes mots que pour une commande commencée
+  ailleurs : avant, le point d'entrée répondait `200` avec l'écart trouvé à son importation, qu'un caissier d'une autre
+  session pouvait lire en envoyant l'identifiant d'une vente.
 
 ## 0.3.1-alpha - 2026-12-16
 

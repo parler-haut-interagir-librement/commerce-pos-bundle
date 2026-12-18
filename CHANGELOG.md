@@ -6,6 +6,22 @@ All notable changes to `phil/commerce-pos-bundle` will be documented in this fil
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.4.0-alpha - 2026-12-18
+
+### Changed
+
+- Requires `phil/ddd` 0.1 and `phil/ddd-bundle` 0.5: the domain errors, identifiers and events of the bundle come
+  from `Phil\Ddd\…` (`DomainError`, `InvalidValue`…) instead of `Phil\DddBundle\Domain\…`, with no alias. An
+  application that catches them by their former names changes its `use`.
+- Requires `phil/commerce-bundle` 0.6, the minor version released with it, and no earlier one.
+
+### Security
+
+- An offline sale already imported is answered to its own session only. Sent again with another session, its id is
+  refused with the `409` of a number already taken, worded as for an order started elsewhere: before, the endpoint
+  answered `200` with the discrepancy found when it was imported, which a cashier of another session could read by
+  sending a sale's id.
+
 ## 0.3.1-alpha - 2026-12-16
 
 ### Security

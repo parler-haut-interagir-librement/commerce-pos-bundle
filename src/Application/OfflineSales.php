@@ -15,7 +15,7 @@ use Phil\CommercePosBundle\Domain\Exception\OfflineSaleForbidden;
 use Phil\CommercePosBundle\Domain\Exception\PosRefused;
 use Phil\CommercePosBundle\Domain\Model\ImportedSale;
 use Phil\CommercePosBundle\Domain\Repository\RegisterSaleRepository;
-use Phil\DddBundle\Domain\Exception\InvalidValue;
+use Phil\Ddd\Exception\InvalidValue;
 use Phil\Money\Money;
 
 /**
@@ -24,7 +24,8 @@ use Phil\Money\Money;
  * A difference with what the register charged is never charged nor refunded silently: it is kept on the imported
  * sale, for someone to review.
  *
- * **Importing twice changes nothing**: a sale already imported is returned as it was.
+ * **Importing twice changes nothing**: a sale already imported is returned as it was, to its own session only. Sent
+ * with another session, its number is refused as taken, as one an order already holds.
  *
  * **The sale names its own cashier and session.** An application's `OfflineSaleGate` checks that whoever sends it may
  * import it; without one, the module takes them as sent. Every payment's method is checked before anything is
@@ -59,6 +60,12 @@ final readonly class OfflineSales
         $imported = $this->sales->findImported($sale->id);
 
         if ($imported instanceof ImportedSale) {
+            // A replay is answered only in the session that imported it: elsewhere its discrepancy would leak, and the
+            // number is taken as an order started elsewhere is, with the same refusal.
+            if ($imported->session !== $session->id) {
+                throw PosRefused::saleNumberTaken($sale->id);
+            }
+
             return [$imported, false];
         }
 

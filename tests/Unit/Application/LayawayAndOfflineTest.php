@@ -21,7 +21,7 @@ use Phil\CommercePosBundle\Domain\Model\CashSession;
 use Phil\CommercePosBundle\Domain\Model\SessionPayment;
 use Phil\CommercePosBundle\Domain\Register\RegisterRole;
 use Phil\CommercePosBundle\Tests\Unit\Support\Till;
-use Phil\DddBundle\Domain\Exception\InvalidValue;
+use Phil\Ddd\Exception\InvalidValue;
 use Phil\Money\Currency;
 use Phil\Money\Money;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -164,6 +164,22 @@ final class LayawayAndOfflineTest extends TestCase
         [$again, $nowAgain] = $this->till->offline->import($sale, $this->at->modify('+1 hour'));
         self::assertSame([$imported, false], [$again, $nowAgain]);
         self::assertCount(2, $this->till->paymentStore->payments);
+    }
+
+    public function testAReplayFromAnotherSessionIsRefusedAsATakenNumber(): void
+    {
+        $this->till->registers->create('back', 'Back counter', Currency::of('CAD'), 5, 'store-2', role: RegisterRole::Main);
+        $other = $this->till->sessions->open('back', 'bob', $this->cad(0), $this->at);
+        $this->till->offline->import(OfflineSale::fromArray($this->sale(['total' => 1_400])), $this->at);
+
+        try {
+            $this->till->offline->import(OfflineSale::fromArray($this->sale(['session' => $other->id])), $this->at);
+            self::fail('A replay from another session read the discrepancy of the sale.');
+        } catch (PosRefused $posRefused) {
+            self::assertSame('The order sale-1 exists already: an offline sale never picks up a sale started elsewhere.', $posRefused->getMessage());
+        }
+
+        self::assertCount(1, $this->till->pos->imported);
     }
 
     public function testRepricingKeepsTheDifferenceAndTakesNoMoreThanTheOrder(): void
