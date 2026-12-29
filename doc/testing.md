@@ -11,11 +11,14 @@
 | `SavingsTest` | A game at 42.00 instead of 50.00 saves 8.00 a unit, the order unchanged |
 | `RegisterSale`, `SessionPayment`, `HeldSale`, `Layaway`, `ImportedSale` | Every rule, the life of a layaway |
 | `Registers`, `CashSessions`, `SessionReport` | One open session per register, one main register per location, PIN terminals at the main register only, the end-of-day report in full |
+| `TwoTerminalProcessorsTest` | Two processors at one register: neither settles, fails, refunds or sets aside the payment of the other, nor does a second account, an adapter of the same name, or anyone for a terminal that is gone or changed adapter |
 | `TerminalPayments`, `TerminalGateway`, `TerminalAdapters`, `FakePaymentTerminal`, `TerminalNotificationController` | A charge presented, captured and counted once, failed, cancelled, refunded; a device that fails; forged and unknown notifications; every answer |
 | `SalePresets`, `CustomerDisplay`, `TillDraws`, `CashDifferences` | Presets and the customer identified, the display without the person, dice entered once paid, the report's period and threshold |
 | `CashierSwitch` | Off by default, weak PINs refused, hashing and rehashing, the rate limit by register and user, a missing PIN read as a wrong one |
 | `RegisterCheckout`, `RegisterPayments`, `RegisterGateway` | Holding, tipping, ringing up; a session at prices that include the taxes, a cart priced otherwise refused; cash with rounding and change, recorded methods, split payments, refunds |
-| `Layaways`, `OfflineSale`, `OfflineSales` | Deposits, completion, cancellation; reading a sale, importing once, re-pricing, capping payments, the main register only, never over an existing order |
+| `Layaways`, `OfflineSale`, `OfflineSales` | Deposits, completion, cancellation; reading a sale, importing once, re-pricing, capping payments, the taxes of each province added or included, a sale the stock no longer covers, the main register only, never over an existing order |
+| `SaleTaxZones` | The zone of the session, the register, then the channel, online and offline; a register moved since the sale; the warning without a zone |
+| `ListUntaxedSalesCommand` | Its pages and their bounds, what it says it cannot tell |
 | `OfflineSaleController` | Each answer |
 | Mapping | Every column of the twelve tables |
 | `DoctrinePosRepository` | `tests/Integration`: what is kept read back and each query's filters and order, moments kept in UTC, on SQLite in memory always, and on MySQL 8.4 and PostgreSQL 17 when their URLs are set |

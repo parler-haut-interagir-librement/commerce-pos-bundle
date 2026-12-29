@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=09371e0f3b48dd6cde90eac7eff9d2c619dbd45877b37b936e6b8a708a4213cd -->
+<!-- phil-dev source-sha256=4dacbfb50b2f2ad62b9f9a4255f9c2e67668a27d0c6eb5be55a805166e7090de -->
 # Tests
 
 ## Comment le module est testé
@@ -12,11 +12,14 @@
 | `SavingsTest` | Un jeu à 42,00 $ au lieu de 50,00 $ économise 8,00 $ par unité, la commande inchangée |
 | `RegisterSale`, `SessionPayment`, `HeldSale`, `Layaway`, `ImportedSale` | Chaque règle, la vie d'une mise de côté |
 | `Registers`, `CashSessions`, `SessionReport` | Une seule session ouverte par caisse, une seule caisse principale par lieu, des terminaux à NIP seulement à la caisse principale, le rapport de fin de journée au complet |
+| `TwoTerminalProcessorsTest` | Deux processeurs à une caisse : aucun ne règle, ne fait échouer, ne rembourse ni ne met de côté le paiement de l'autre ; un deuxième compte ou un adaptateur du même nom non plus, ni personne pour un terminal disparu ou qui a changé d'adaptateur |
 | `TerminalPayments`, `TerminalGateway`, `TerminalAdapters`, `FakePaymentTerminal`, `TerminalNotificationController` | Un débit présenté, capturé et compté une seule fois, échoué, annulé, remboursé ; un appareil qui échoue ; des notifications falsifiées et inconnues ; chaque réponse |
 | `SalePresets`, `CustomerDisplay`, `TillDraws`, `CashDifferences` | Les préréglages et le client identifié, l'afficheur sans la personne, les dés saisis une fois payé, la période et le seuil du rapport |
 | `CashierSwitch` | Désactivé par défaut, NIP faibles refusés, empreinte et nouvelle empreinte, la limite de débit selon la caisse et l'utilisateur, un NIP manquant lu comme un mauvais |
 | `RegisterCheckout`, `RegisterPayments`, `RegisterGateway` | La mise en attente, le pourboire, l'enregistrement de la vente ; une session à prix taxes comprises, un panier tarifé autrement refusé ; l'argent comptant avec arrondi et monnaie rendue, les méthodes enregistrées, les paiements partagés, les remboursements |
-| `Layaways`, `OfflineSale`, `OfflineSales` | Les acomptes, l'achèvement, l'annulation ; la lecture d'une vente, l'importation unique, le recalcul des prix, le plafonnement des paiements, la caisse principale seulement, jamais par-dessus une commande existante |
+| `Layaways`, `OfflineSale`, `OfflineSales` | Les acomptes, l'achèvement, l'annulation ; la lecture d'une vente, l'importation unique, le recalcul des prix, le plafonnement des paiements, les taxes de chaque province ajoutées ou comprises, une vente que le stock ne couvre plus, la caisse principale seulement, jamais par-dessus une commande existante |
+| `SaleTaxZones` | La zone de la session, de la caisse, puis du canal, en ligne et hors ligne ; une caisse déplacée depuis la vente ; l'avertissement sans zone |
+| `ListUntaxedSalesCommand` | Ses pages et leurs bornes, ce qu'elle dit ne pas pouvoir distinguer |
 | `OfflineSaleController` | Chaque réponse |
 | Correspondance | Chaque colonne des douze tables |
 | `DoctrinePosRepository` | `tests/Integration` : ce qui est gardé relu, ainsi que les filtres et l'ordre de chaque requête, les moments gardés en UTC, sur SQLite en mémoire toujours, et sur MySQL 8.4 et PostgreSQL 17 quand leurs URL sont définies |

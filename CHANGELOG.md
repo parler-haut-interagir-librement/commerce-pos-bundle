@@ -6,6 +6,68 @@ All notable changes to `phil/commerce-pos-bundle` will be documented in this fil
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.6.0-alpha - 2026-12-29
+
+It adds three columns: the [upgrade notes](UPGRADE.md) give the migration.
+
+### Security
+
+- With two processors of connected terminals, a notification signed by one could mark paid, failed, refunded or to
+  review a payment taken on a terminal of the other: only the payment's reference was looked at. The payment's terminal
+  must now name the adapter that verified the notification; any other is refused with `400`, and changes nothing. So is
+  one for a payment whose terminal is gone, or changed its adapter; a retired terminal still settles what it took.
+- A payment of the terminals' method that was never presented on a terminal is no longer settled by a notification: it
+  is answered as unknown.
+- **Migration.** On MySQL and MariaDB, the PIN of `Ann` no longer unlocks the register for `ann`, who has a PIN of
+  their own: `BinaryKeysListener` gives the identifiers of people the `utf8mb4_bin` collation, and the repository
+  tells apart two cashiers that differ by a trailing space. See [Upgrading to
+  0.6](doc/installation.md#upgrading-to-06).
+- **Migration.** On MySQL and MariaDB, the held sale, the layaway and the line notes of the order `A-1` are no longer
+  found for `a-1`: `order_number` takes the same collation in the five tables that hold it, and so does the `line` of
+  a note, in the same migration.
+- Requires `phil/commerce-bundle` 0.8, and no longer accepts the versions before it, where MySQL and MariaDB took two
+  orders whose numbers differ by case for one. Run its migration on MySQL and MariaDB.
+
+### Added
+
+- A register and a session may have a tax zone of their own: `Registers::create()` and `CashSessions::open()` take a
+  `taxZone`, and `Register::sellIn()` changes a register's. A sale, online or offline, is taxed in the zone of its
+  session, else of its register, else of the register's channel. A session keeps the zone it opens in, and an order
+  the zone it was placed in. **Generate a migration**: the tables `phil_commerce_pos_register` and
+  `phil_commerce_pos_session` have a new nullable column, `tax_zone`.
+- `phil:commerce-pos:untaxed-sales` lists, by page, the offline sales imported without tax, and changes nothing. It says
+  what it cannot tell: prices that included the taxes, and sales that really were exempt.
+- An offline sale imported without any tax zone leaves a warning in the log, which names the register only.
+- `ImportedSale::$shortLines` names the lines of an offline sale the stock no longer covered, with the units sold, and the
+  answer of `OfflineSaleController` names them in `short`. **Generate a migration**: the table
+  `phil_commerce_pos_imported_sale` has a new nullable column, `short_lines`.
+- `RegisterCheckout::ringAlreadySold()` places a cart whose goods already left, whatever the stock says.
+- The offline queue sends the sales the server refused again: `OfflineQueue.retry()`, and the action `retry` of the
+  controller, for a button. Until now, a refused sale stayed in the browser with no way out of it.
+
+### Changed
+
+- Requires `doctrine/dbal` 4.6 by its name, which came with the ORM until now.
+- Requires `ext-filter`, which PHP enables by default, for the options of `phil:commerce-pos:untaxed-sales`.
+- **Break.** `OfflineSales` takes a `SaleTaxZones` before its optional gate and an optional logger after it, and
+  `RegisterCheckout` a `SaleTaxZones` before its tip label and an optional `OrderLifecycle`, last. The container injects
+  them; only an application that builds these services itself changes its call.
+- `RegisterCheckout::start()` puts the cart in the tax zone of the session. A cart without a zone, which was sold without
+  tax, is now taxed in the zone of its register's channel.
+- Accepts `phil/ddd-bundle` 0.6, the minor version its main branch opens, as well as 0.5.
+
+### Fixed
+
+- **An offline sale is taxed.** Imported without a tax zone, its order carried no tax at all: its total left them out,
+  and so did its receipt and the reports. The order now takes the tax zone of the register, for prices with taxes
+  added as for prices that include them, even when its channel closed since the sale. **The sales already imported are
+  not corrected**: when taxes were added to the prices, their `discrepancy` is negative by the tax missing; when the
+  prices included them, nothing on the imported sale shows it.
+- An offline sale the stock no longer covers is imported instead of refused with `422`: the customer paid and left with
+  the goods, and the sale stayed in the browser of the tablet.
+- The notes of a cart's lines come in the same order on every database: MySQL sorted the punctuation of the references its
+  own way.
+
 ## 0.5.0-alpha - 2026-12-26
 
 ### Changed

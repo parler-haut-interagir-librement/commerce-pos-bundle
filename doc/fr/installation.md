@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=c4a59ca0e23a34aecf75a2911d6f403c65642e735891453c70196376dd54db78 -->
+<!-- phil-dev source-sha256=668267ba3abb9c510cfee65d4f2c60a3a47d8027b465c0e8f92098b39e0bf381 -->
 # Installation
 
 ## Prérequis
@@ -6,6 +6,7 @@
 | Prérequis | Version | Pourquoi |
 |---|---|---|
 | PHP | 8.5 ou plus récent | Le plancher que le module déclare et sur lequel il est testé |
+| `ext-filter` | toute | Lit les options de `phil:commerce-pos:untaxed-sales` |
 | `ext-mbstring` | toute | Compte les caractères des noms, des libellés et des notes |
 | `phil/commerce-bundle` | ^0.2@dev ou ^0.3@dev | Le noyau : ses commandes, `OrderModifier`, ses paiements et `PaymentGateway`, et l'ajustement `Tip` |
 | `phil/ddd-bundle` | ^0.1@dev | `InvalidValue` et `DomainError` |
@@ -141,3 +142,61 @@ demande. Avec AssetMapper et StimulusBundle, le module ajoute `assets/src/` aux 
 ```
 
 Il se nomme alors `phil--commerce-pos-bundle--offline-queue`. Voir [offline.md](offline.md).
+
+## Mise à niveau vers la 0.6
+
+Sur MySQL et MariaDB, ces colonnes prennent la collation `utf8mb4_bin`, comme les numéros de commande et les clients
+de `phil/commerce-bundle` 0.8 :
+
+| Table | Colonnes |
+|---|---|
+| `phil_commerce_pos_cash_movement` | `by_whom` |
+| `phil_commerce_pos_cashier_pin` | `user_identifier` |
+| `phil_commerce_pos_held_sale` | `held_by`, `order_number` |
+| `phil_commerce_pos_layaway` | `customer`, `order_number` |
+| `phil_commerce_pos_line_note` | `line`, `order_number` |
+| `phil_commerce_pos_payment` | `order_number` |
+| `phil_commerce_pos_sale` | `by_whom`, `order_number` |
+| `phil_commerce_pos_session` | `approved_by`, `closed_by`, `opened_by` |
+
+`doctrine:migrations:diff` écrit une seule migration pour ce module et `phil/commerce-bundle` ; exécutez-la avec
+`doctrine:migrations:migrate`. Chaque ligne est gardée. Le serveur réécrit les tables et retient les écritures pendant
+ce temps : choisissez un moment calme pour les grandes. Sur PostgreSQL et SQLite, la collation ne change rien : le diff
+ne contient que les [trois nouvelles colonnes](../../UPGRADE.fr.md#trois-colonnes), qu'il ajoute aussi sur MySQL et MariaDB.
+
+L'ancienne collation prenait `a-1` pour `A-1` : une ligne écrite sous une autre casse que sa commande était trouvée
+avec elle, et ne l'est plus après la migration. Listez ces lignes **avant** la migration, et écrivez-y le numéro exact
+de la commande. Rien de listé, rien à faire :
+
+```sql
+SELECT 'phil_commerce_pos_held_sale.order_number' AS source, o.number, x.order_number FROM phil_commerce_order o
+    JOIN phil_commerce_pos_held_sale x ON x.order_number = o.number AND CAST(x.order_number AS BINARY) <> CAST(o.number AS BINARY)
+UNION ALL SELECT 'phil_commerce_pos_layaway.order_number' AS source, o.number, x.order_number FROM phil_commerce_order o
+    JOIN phil_commerce_pos_layaway x ON x.order_number = o.number AND CAST(x.order_number AS BINARY) <> CAST(o.number AS BINARY)
+UNION ALL SELECT 'phil_commerce_pos_line_note.order_number' AS source, o.number, x.order_number FROM phil_commerce_order o
+    JOIN phil_commerce_pos_line_note x ON x.order_number = o.number AND CAST(x.order_number AS BINARY) <> CAST(o.number AS BINARY)
+UNION ALL SELECT 'phil_commerce_pos_payment.order_number' AS source, o.number, x.order_number FROM phil_commerce_order o
+    JOIN phil_commerce_pos_payment x ON x.order_number = o.number AND CAST(x.order_number AS BINARY) <> CAST(o.number AS BINARY)
+UNION ALL SELECT 'phil_commerce_pos_sale.order_number' AS source, o.number, x.order_number FROM phil_commerce_order o
+    JOIN phil_commerce_pos_sale x ON x.order_number = o.number AND CAST(x.order_number AS BINARY) <> CAST(o.number AS BINARY);
+```
+
+Elle prenait aussi `ann` pour `Ann`. Si l'application écrivait la même personne de deux façons, ce qui est à elle se
+sépare après la migration : listez ces personnes **avant**, et écrivez l'identifiant que l'application emploie
+aujourd'hui. Pour deux personnes différentes, rien à faire :
+
+```sql
+SELECT p.person, GROUP_CONCAT(DISTINCT CONVERT(p.person USING utf8mb4) COLLATE utf8mb4_bin) AS spellings FROM (
+    SELECT by_whom AS person FROM phil_commerce_pos_cash_movement WHERE by_whom IS NOT NULL
+    UNION ALL SELECT user_identifier AS person FROM phil_commerce_pos_cashier_pin WHERE user_identifier IS NOT NULL
+    UNION ALL SELECT held_by AS person FROM phil_commerce_pos_held_sale WHERE held_by IS NOT NULL
+    UNION ALL SELECT customer AS person FROM phil_commerce_pos_layaway WHERE customer IS NOT NULL
+    UNION ALL SELECT by_whom AS person FROM phil_commerce_pos_sale WHERE by_whom IS NOT NULL
+    UNION ALL SELECT approved_by AS person FROM phil_commerce_pos_session WHERE approved_by IS NOT NULL
+    UNION ALL SELECT closed_by AS person FROM phil_commerce_pos_session WHERE closed_by IS NOT NULL
+    UNION ALL SELECT opened_by AS person FROM phil_commerce_pos_session WHERE opened_by IS NOT NULL
+) p GROUP BY p.person HAVING COUNT(DISTINCT CONVERT(p.person USING utf8mb4) COLLATE utf8mb4_bin) > 1;
+```
+
+Un caissier dont le NIP était refusé parce que l'identifiant d'un autre ne diffère que par la casse n'en a aucun : il
+en choisit un après la migration.

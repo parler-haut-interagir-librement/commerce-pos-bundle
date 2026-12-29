@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=1d06e7d19a51b78c7c1b1aba4b36bc54a411d67469314979dd8af7d741bf92bb -->
+<!-- phil-dev source-sha256=081a0c43472b90845b9a878b87a3c38604a512400ecc34aea33e933605a09102 -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,71 @@
 Tous les changements notables de `phil/commerce-pos-bundle` sont consignés dans ce fichier.
 
 Les mises à jour suivent les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.6.0-alpha - 2026-12-29
+
+Elle ajoute trois colonnes : les [notes de mise à niveau](UPGRADE.fr.md) donnent la migration.
+
+### Sécurité
+
+- Avec deux processeurs de terminaux connectés, une notification signée par l'un pouvait marquer payé, échoué,
+  remboursé ou à vérifier un paiement pris sur un terminal de l'autre : seule la référence du paiement était regardée.
+  Le terminal du paiement doit maintenant nommer l'adaptateur qui a vérifié la notification ; toute autre est refusée
+  par `400` et ne change rien. De même pour un paiement dont le terminal a disparu ou a changé d'adaptateur ; un
+  terminal retiré règle encore ce qu'il a pris.
+- Un paiement de la méthode des terminaux qui n'a jamais été présenté sur un terminal n'est plus réglé par une
+  notification : la réponse est celle d'un paiement inconnu.
+- **Migration.** Sur MySQL et MariaDB, le NIP de `Ann` ne déverrouille plus la caisse pour `ann`, qui a le sien :
+  `BinaryKeysListener` donne aux identifiants des personnes la collation `utf8mb4_bin`, et le dépôt distingue deux
+  caissiers qui ne diffèrent que par une espace finale. Voir [Mise à niveau vers la
+  0.6](doc/fr/installation.md#mise-à-niveau-vers-la-06).
+- **Migration.** Sur MySQL et MariaDB, la vente en attente, la mise de côté et les notes de ligne de la commande `A-1`
+  ne sont plus trouvées pour `a-1` : `order_number` prend la même collation dans les cinq tables qui le portent, et la
+  `line` d'une note aussi, dans la même migration.
+- Demande `phil/commerce-bundle` 0.8, et n'accepte plus les versions antérieures, où MySQL et MariaDB prenaient l'une pour
+  l'autre deux commandes dont les numéros diffèrent par la casse. Exécutez sa migration sur MySQL et MariaDB.
+
+### Ajouté
+
+- Une caisse et une session peuvent avoir leur propre zone de taxe : `Registers::create()` et `CashSessions::open()`
+  prennent un `taxZone`, et `Register::sellIn()` change celle d'une caisse. Une vente, en ligne ou hors ligne, est taxée
+  dans la zone de sa session, sinon de sa caisse, sinon du canal de la caisse. Une session garde la zone où elle s'ouvre,
+  et une commande celle où elle a été passée. **Générez une migration** : les tables `phil_commerce_pos_register` et
+  `phil_commerce_pos_session` ont une nouvelle colonne qui accepte `NULL`, `tax_zone`.
+- `phil:commerce-pos:untaxed-sales` liste, par pages, les ventes hors ligne importées sans taxe, et ne modifie rien. Elle
+  dit ce qu'elle ne peut pas distinguer : des prix qui comprenaient les taxes, et des ventes réellement exemptées.
+- Une vente hors ligne importée sans aucune zone de taxe laisse au journal un avertissement, qui ne nomme que la caisse.
+- `ImportedSale::$shortLines` nomme les lignes d'une vente hors ligne que le stock ne couvrait plus, avec les unités
+  vendues, et la réponse d'`OfflineSaleController` les nomme dans `short`. **Générez une migration** : la table
+  `phil_commerce_pos_imported_sale` a une nouvelle colonne qui accepte `NULL`, `short_lines`.
+- `RegisterCheckout::ringAlreadySold()` passe la commande d'un panier dont les articles sont déjà partis, quoi que dise
+  le stock.
+- La file d'attente hors ligne renvoie les ventes que le serveur a refusées : `OfflineQueue.retry()`, et l'action
+  `retry` du contrôleur, pour un bouton. Jusqu'ici, une vente refusée restait dans le navigateur sans moyen d'en sortir.
+
+### Modifié
+
+- Demande `doctrine/dbal` 4.6 par son nom, qui venait jusqu'ici avec l'ORM.
+- Demande `ext-filter`, que PHP active par défaut, pour les options de `phil:commerce-pos:untaxed-sales`.
+- **Rupture.** `OfflineSales` reçoit un `SaleTaxZones` avant sa porte facultative et un journal facultatif après elle, et
+  `RegisterCheckout` un `SaleTaxZones` avant son libellé de pourboire et un `OrderLifecycle` facultatif, en dernier. Le
+  conteneur les injecte ; seule une application qui construit ces services elle-même change son appel.
+- `RegisterCheckout::start()` met le panier dans la zone de taxe de la session. Un panier sans zone, qui était vendu sans
+  taxe, est maintenant taxé dans la zone du canal de sa caisse.
+- Accepte `phil/ddd-bundle` 0.6, la version mineure qu'ouvre sa branche principale, ainsi que 0.5.
+
+### Corrigé
+
+- **Une vente hors ligne est taxée.** Importée sans zone de taxe, sa commande ne portait aucune taxe : elles
+  manquaient à son total, à son reçu et aux rapports. La commande prend maintenant la zone de taxe de la caisse, pour
+  des prix auxquels les taxes s'ajoutent comme pour des prix qui les comprennent, même quand son canal a fermé depuis
+  la vente. **Les ventes déjà importées ne sont pas corrigées** : quand les taxes s'ajoutaient aux prix, leur
+  `discrepancy` est négatif de la taxe manquante ; quand les prix les comprenaient, rien ne le montre sur la vente
+  importée.
+- Une vente hors ligne que le stock ne couvre plus est importée au lieu d'être refusée avec `422` : le client a payé et
+  est parti avec les articles, et la vente restait dans le navigateur de la tablette.
+- Les notes des lignes d'un panier viennent dans le même ordre sur chaque base de données : MySQL triait à sa façon la
+  ponctuation des références.
 
 ## 0.5.0-alpha - 2026-12-26
 
