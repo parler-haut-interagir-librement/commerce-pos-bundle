@@ -21,7 +21,9 @@ use Phil\CommercePosBundle\Domain\Exception\PosRefused;
 use Phil\CommercePosBundle\Domain\Model\CashMovement;
 use Phil\CommercePosBundle\Domain\Model\HeldSale;
 use Phil\CommercePosBundle\Domain\Model\RegisterSale;
+use Phil\CommercePosBundle\Domain\Model\SessionPayment;
 use Phil\CommercePosBundle\Domain\Session\CashMovementKind;
+use Phil\CommercePosBundle\Domain\ValueObject\RegisterPerson;
 use Phil\CommercePosBundle\Tests\Unit\Support\Till;
 use Phil\Ddd\Exception\InvalidValue;
 use Phil\Money\Currency;
@@ -36,6 +38,10 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(RegisterPayments::class)]
 #[CoversClass(CashTender::class)]
 #[CoversClass(RegisterGateway::class)]
+#[CoversClass(SessionPayment::class)]
+#[CoversClass(RegisterPerson::class)]
+#[CoversClass(RegisterSale::class)]
+#[CoversClass(HeldSale::class)]
 final class RegisterTest extends TestCase
 {
     private Till $till;
@@ -159,6 +165,53 @@ final class RegisterTest extends TestCase
         self::assertSame([1_200, 0], [$cash->due->minorUnits, $cash->change->minorUnits]);
     }
 
+    public function testAnApprovalTooLongIsRefusedBeforeAnyPayment(): void
+    {
+        $session = $this->till->sessions->open('front', 'ada', $this->cad(0), $this->at);
+        $order = $this->till->cart(['TEA' => 1]);
+        $this->till->checkout->ring($order, $session, 'ada', $this->at);
+
+        try {
+            $this->till->registerPayments->recorded($order, $session, 'debit', $this->cad(100), str_repeat('é', 256), $this->at);
+            self::fail('The approval was accepted.');
+        } catch (InvalidValue $invalidValue) {
+            self::assertSame('The approval of a payment at the register holds at most 255 characters.', $invalidValue->getMessage());
+        }
+
+        self::assertSame([], $this->till->paymentStore->payments);
+
+        $payment = $this->till->registerPayments->recorded($order, $session, 'debit', $this->cad(100), str_repeat('é', 255), $this->at);
+        self::assertSame(str_repeat('é', 255), $this->till->pos->findPayment($payment->id)?->approval);
+
+        $this->expectException(InvalidValue::class);
+        $this->till->registerPayments->count($payment, $session, $this->at, str_repeat('é', 256));
+    }
+
+    public function testACashierWithoutAUsableNameRingsNothingUpAndHoldsNothing(): void
+    {
+        $session = $this->till->sessions->open('front', 'ada', $this->cad(0), $this->at);
+        $order = $this->till->cart(['TEA' => 1]);
+        $tooLong = str_repeat('é', 256);
+
+        foreach ([
+            fn (): RegisterSale => $this->till->checkout->ring($order, $session, $tooLong, $this->at),
+            fn (): array => $this->till->checkout->ringAlreadySold($order, $session, $tooLong, $this->at),
+            fn (): HeldSale => $this->till->checkout->hold($order, 'front', 'Ada', $tooLong, $this->at),
+            fn (): RegisterSale => RegisterSale::of('A-1', $session, $tooLong, $this->at),
+            fn (): RegisterSale => RegisterSale::of('A-1', $session, ' ', $this->at),
+        ] as $operation) {
+            try {
+                $operation();
+                self::fail('The cashier was accepted.');
+            } catch (InvalidValue $invalidValue) {
+                self::assertSame('A person at the register is named in 1 to 255 characters.', $invalidValue->getMessage());
+            }
+        }
+
+        self::assertSame(OrderState::Cart, $order->state());
+        self::assertSame(str_repeat('é', 255), $this->till->checkout->ring($order, $session, str_repeat('é', 255), $this->at)->by);
+    }
+
     public function testPartOfWhatIsLeftMayBePaidInCash(): void
     {
         $session = $this->till->sessions->open('front', 'ada', $this->cad(0), $this->at);
@@ -227,6 +280,39 @@ final class RegisterTest extends TestCase
         self::assertSame(599, $tender->payment->refunded->minorUnits);
         self::assertCount(4, $this->till->pos->movements);
         self::assertSame(11_600, $session->expected->minorUnits);
+    }
+
+    /**
+     * 21.98 taken; 4.99 given back three times rounds to 5.00 each: 15.00, where one refund of 14.97 gives 14.95.
+     */
+    public function testTheRoundingOfSeveralCashRefundsIsReported(): void
+    {
+        $session = $this->till->sessions->open('front', 'ada', $this->cad(10_000), $this->at);
+        $order = $this->till->cart(['TEA' => 2, 'MUG' => 1]);
+        $this->till->checkout->ring($order, $session, 'ada', $this->at);
+        $payment = $this->till->registerPayments->cash($order, $session, $this->cad(2_200), 'ada', $this->at)->payment;
+        $refunds = fn (): array => array_map(static fn (Money $amount): int => $amount->minorUnits, [($all = $this->till->registerPayments->cashRefunds($payment, $session))->refunded, $all->given, $all->atOnce, $all->difference()]);
+
+        self::assertSame([0, 0, 0, 0], $refunds(), 'the cash taken is no refund');
+
+        $this->till->registerPayments->refundCash($payment, $this->cad(499), $session, 'bob', $this->at, 'refund-1');
+        self::assertSame([499, 500, 500, 0], $refunds());
+
+        $this->till->registerPayments->refundCash($payment, $this->cad(499), $session, 'bob', $this->at, 'refund-2');
+        $this->till->registerPayments->refundCash($payment, $this->cad(499), $session, 'bob', $this->at, 'refund-3');
+        self::assertSame([1_497, 1_500, 1_495, 5], $refunds());
+    }
+
+    public function testTheCustomerMayGetLessInSeveralCashRefunds(): void
+    {
+        $session = $this->till->sessions->open('front', 'ada', $this->cad(10_000), $this->at);
+        $order = $this->till->cart(['TEA' => 1]);
+        $this->till->checkout->ring($order, $session, 'ada', $this->at);
+        $payment = $this->till->registerPayments->cash($order, $session, $this->cad(500), 'ada', $this->at)->payment;
+        $this->till->registerPayments->refundCash($payment, $this->cad(102), $session, 'bob', $this->at, 'refund-1');
+        $this->till->registerPayments->refundCash($payment, $this->cad(102), $session, 'bob', $this->at, 'refund-2');
+
+        self::assertSame(-5, $this->till->registerPayments->cashRefunds($payment, $session)->difference()->minorUnits);
     }
 
     public function testOnlyCashIsRefundedInCash(): void

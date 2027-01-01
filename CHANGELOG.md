@@ -6,6 +6,30 @@ All notable changes to `phil/commerce-pos-bundle` will be documented in this fil
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.7.0-alpha - 2027-01-01
+
+### Added
+
+- `RegisterPayments::cashRefunds()` gives what the cash refunds of a payment come to, in every session, and the
+  difference between the cash given and what one refund of the whole would have given: several refunds round each on
+  their own. Nothing is compensated.
+
+### Changed
+
+- Accepts `phil/api-contract-bundle` 0.4, the minor version its main branch opens, as well as 0.3.10.
+- Accepts `phil/ddd-bundle` 0.7, the minor version its main branch opens, as well as 0.5 and 0.6.
+- Accepts `phil/commerce-bundle` 0.9, the minor version its main branch opens, as well as 0.8.
+- **Breaking** for a `CashSessionRepository` of your own: it gives every cash movement of a payment, with
+  `cashMovementsFor()`.
+
+### Fixed
+
+- The approval of a recorded payment, and the cashier who holds or rings up a sale, are refused beyond 255 characters
+  before anything is placed or paid: they reached the column, which the database refused with an error, or MySQL cut
+  without a sign outside its strict mode.
+- A note on a cash movement longer than 255 characters is refused, and the drawer stays as it was: its end was dropped
+  without a sign.
+
 ## 0.6.0-alpha - 2026-12-29
 
 It adds three columns: the [upgrade notes](UPGRADE.md) give the migration.

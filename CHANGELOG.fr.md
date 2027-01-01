@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=081a0c43472b90845b9a878b87a3c38604a512400ecc34aea33e933605a09102 -->
+<!-- phil-dev source-sha256=c7c7b5951c3009b8070d77ebe5a73f33b0827e368b085231135c2ad6d33873b5 -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,30 @@
 Tous les changements notables de `phil/commerce-pos-bundle` sont consignés dans ce fichier.
 
 Les mises à jour suivent les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.7.0-alpha - 2027-01-01
+
+### Ajouté
+
+- `RegisterPayments::cashRefunds()` donne ce qu'ont donné les remboursements en argent comptant d'un paiement, dans toutes
+  les sessions, et l'écart entre l'argent rendu et ce qu'un seul remboursement du tout aurait donné : plusieurs
+  remboursements s'arrondissent chacun de leur côté. Rien n'est compensé.
+
+### Modifié
+
+- Accepte `phil/api-contract-bundle` 0.4, la version mineure qu'ouvre sa branche principale, ainsi que 0.3.10.
+- Accepte `phil/ddd-bundle` 0.7, la version mineure qu'ouvre sa branche principale, ainsi que 0.5 et 0.6.
+- Accepte `phil/commerce-bundle` 0.9, la version mineure qu'ouvre sa branche principale, ainsi que 0.8.
+- **Rupture** pour un `CashSessionRepository` à vous : il donne tous les mouvements d'argent comptant d'un paiement, avec
+  `cashMovementsFor()`.
+
+### Corrigé
+
+- L'approbation d'un paiement consigné, et la personne à la caisse qui met une vente en attente ou la conclut, sont
+  refusées au-delà de 255 caractères, avant que rien ne soit passé ni payé : elles atteignaient la colonne, que la base
+  refusait par une erreur, ou que MySQL coupait sans rien dire hors de son mode strict.
+- Une note de mouvement de caisse de plus de 255 caractères est refusée, et le tiroir reste comme il était : sa fin
+  était perdue sans aucun signe.
 
 ## 0.6.0-alpha - 2026-12-29
 

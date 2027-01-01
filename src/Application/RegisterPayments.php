@@ -73,6 +73,8 @@ final readonly class RegisterPayments
             throw PosRefused::methodNotRecorded($method);
         }
 
+        SessionPayment::checkApproval($approval);
+
         [$payment] = $this->payments->start($order, $method, $at, $amount);
         $payment->apply(PaymentNotification::of(Uuid::v7()->toRfc4122(), $payment->id, PaymentEvent::Captured));
         $this->sales->addPayment(SessionPayment::of($payment->id, $session, $order->number, $method, $amount, $approval, $at));
@@ -116,6 +118,26 @@ final readonly class RegisterPayments
         $this->sessions->addCashMovement($session->move(CashMovementKind::Refund, $given, $amount->subtract($given), $by, $at, $payment->id));
 
         return $given;
+    }
+
+    /**
+     * What the cash refunds of a payment come to, whichever session gave them, for the register to tell the cashier when
+     * their rounding adds up. Nothing is compensated: what to do with the difference is the shop's choice.
+     *
+     * @param CashSession $session the one whose register says how cash is rounded
+     */
+    public function cashRefunds(Payment $payment, CashSession $session): CashRefunds
+    {
+        $refunded = Money::zero($payment->amount->currency);
+        $given = $refunded;
+        foreach ($this->sessions->cashMovementsFor($payment->id) as $movement) {
+            if (CashMovementKind::Refund === $movement->kind) {
+                $given = $given->subtract($movement->amount);
+                $refunded = $refunded->subtract($movement->amount)->add($movement->rounding);
+            }
+        }
+
+        return new CashRefunds($refunded, $given, $this->rounding($session)->round($refunded));
     }
 
     /**
